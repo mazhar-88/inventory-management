@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory Dashboard</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        .page-wrapper {
+            margin: auto;
+            padding: 0px;
+        }
+
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #ffffff;
+            padding: 5px 5px;
+        }
+
+        .dashboard-header h1 {
+            margin: 0;
+            color: #333;
+        }
+
+        .logout-btn {
+            padding: 8px 15px;
+            background-color: #e63946;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .card {
+            background: #ffffff;
+            padding: 3px;
+        }
+
+        .card h2 {
+            margin-top: 0;
+            margin-bottom: 5px;
+            color: #444;
+        }
+
+        input,
+        select,
+        button {
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            margin-right: 10px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        .primary-btn {
+            background-color: #0077b6;
+            color: white;
+            border: none;
+        }
+
+        .primary-btn:hover {
+            background-color: #005f8a;
+        }
+
+        .secondary-btn {
+            background-color: #6c757d;
+            color: white;
+            border: none;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        table th {
+            background-color: #0077b6;
+            color: white;
+            padding: 8px;
+            text-align: start;
+        }
+
+        table td {
+            padding: 10px;
+            border: 1px solid #ddd;
+        }
+
+        .edit-btn {
+            padding: 5px 12px;
+            background-color: #f4a261;
+            border: none;
+            border-radius: 4px;
+            margin-right: 5px;
+            color: white;
+        }
+
+        .delete-btn {
+            padding: 5px 12px;
+            background-color: #e63946;
+            border: none;
+            border-radius: 4px;
+            color: white;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            margin-top: 20px;
+            gap: 10px;
+        }
+
+        .page-btn {
+            background: #ffffff;
+            border: 1px solid #bbb;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .page-btn:hover {
+            background-color: #0077b6;
+            color: white;
+        }
+    </style>
+</head>
+
+
+<body>
+
+    <div class="page-wrapper">
+        <div class="dashboard-header">
+            <h1>Product Dashboard</h1>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
+
+        <div class="card">
+            <h2 id="add-product-head">Add Product</h2>
+            <input type="text" required id="productName" placeholder="Product Name">
+            <input type="number" required id="productQuantity" placeholder="Quantity">
+            <input type="number" required id="productprice" placeholder="Price">
+
+            <select id="productcategory" required>
+                <option value="">Select Category</option>
+            </select>
+
+            <button id="add-product-btn" class="primary-btn" onclick="saveProduct()">Add Product</button>
+            <button id="cancel-process-btn" class="secondary-btn" onclick="resetProductForm()" hidden>Cancel</button>
+        </div>
+
+        <div class="card">
+            <h2>Search Products</h2>
+
+            <input type="text" id="searchText" placeholder="Search by Product Name">
+            <select id="searchCategory">
+                <option value="">All Categories</option>
+            </select>
+
+            <button class="primary-btn" onclick="applyFilters()">Search</button>
+            <button class="secondary-btn" onclick="resetFilters()">Reset</button>
+        </div>
+
+        <div class="card">
+            <h2>Product List</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Price</th>
+                        <th>Quantity</th>
+                        <th>Category</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="productTableBody"></tbody>
+            </table>
+
+            <div class="pagination">
+                <button class="page-btn" onclick="prevPage(1)">Previous</button>
+                <div id="pageNumbers"></div>
+                <button class="page-btn" onclick="nextPage(1)">Next</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let id = null;
+        let currentPage = 1;
+        let totalPages = 0;
+        const recordperpage = 5
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadProducts();
+            loadCategories();
+        });
+
+        function loadProducts(url = "/get-data/products", page = 1) {
+            currentPage = page
+            const querryParam = new URLSearchParams();
+            querryParam.set('recordperpage', recordperpage);
+            querryParam.set('currentPage', currentPage);
+
+            const tbody = document.getElementById('productTableBody');
+            tbody.innerHTML = '';
+            fetch(`${url}?${querryParam.toString()}`, {
+                method: "GET"
+            }).then(response => response.json()).then(data => {
+                data?.data.forEach((product, index) => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${index + 1}</td>
+                        <td>${product.name}</td>
+                        <td>${product.price}</td>
+                        <td>${product.quantity}</td>
+                        <td>${product.category_name}</td>
+                        <td>
+                            <button class="action-btn edit-btn" onclick="editProduct(${product.id})">Edit</button>
+                            <button class="action-btn delete-btn" onclick="deleteProduct(${product.id})">Delete</button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+
+                const totalcount = data.totalRows;
+                const newpages = Math.ceil(totalcount / recordperpage);
+                totalPages = null;
+                totalPages = + newpages;
+                const pageNumbersContainer = document.getElementById('pageNumbers');
+                pageNumbersContainer.innerHTML = '';
+                for (let i = 1; i <= newpages; i++) {
+                    const btn = document.createElement('button');
+                    btn.className = "page-btn";
+                    btn.innerText = i;
+                    console.log('1', i)
+                    if (i == currentPage) {
+                        btn.style.backgroundColor = "#0077b6";
+                        btn.style.color = 'white';
+                    }
+                    btn.addEventListener('click', () => {
+                        loadProducts("/get-data/products", i);
+                    })
+                    pageNumbersContainer.appendChild(btn);
+                }
+            });
+        }
+
+        function loadCategories() {
+            fetch("/get-data/category", {
+                method: "GET",
+                headers: {
+                    "content-type": "application/json"
+                }
+            }).then(res => res.json()).then(data => {
+                
+                if (data.status == 200) {
+                    const categorySelect = document.getElementById('productcategory');
+                    const searchCategory = document.getElementById('searchCategory');
+                    data.data.forEach((category) => {
+                        const defaultoption = document.createElement('option');
+                        defaultoption.value = category.id;
+                        defaultoption.textContent = category.name;
+                        categorySelect.appendChild(defaultoption);
+
+                        const searchoption = document.createElement('option');
+                        searchoption.value = category.id;
+                        searchoption.textContent = category.name;
+                        searchCategory.appendChild(searchoption);
+                    })
+                } else {
+                    console.error('Failed to fetch categories:', data.message);
+                }
+            }).catch(error => {
+                console.log(error);
+            })
+        }
+
+        function saveProduct() {
+            const productname = document.getElementById("productName")?.value;
+            const productQuantity = document.getElementById("productQuantity")?.value;
+            const productprice = document.getElementById("productprice")?.value;
+            const productcategory = document.getElementById("productcategory")?.value;
+
+            const productObj = {
+                name: productname,
+                qty: productQuantity,
+                price: productprice,
+                category: productcategory
+            };
+
+            const checkProcess = document.getElementById("add-product-btn").innerText;
+            if (checkProcess == "Update Product") {
+                fetch(`/post-data/products?id=${editingProductId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify(productObj),
+                }).then((data) => {
+                    console.log("data", data)
+                }).catch((error) => { console.log(error) });
+            }
+            else {
+                fetch("/post-data/products", {
+                    method: 'POST',
+                    body: JSON.stringify(productObj),
+                }).then((data) => {
+                    console.log("data", data)
+                }).catch((error) => { console.log(error) });
+            };
+            loadProducts();
+            resetProductForm();
+        }
+
+        function editProduct(productId) {
+            editingProductId = productId;
+            fetch(`/get-data/product?id=${productId}`, {
+                method: "GET"
+            }).then(response => response.json()).then(data => {
+                const ProductData = data?.data;
+                ProductData.forEach((obj) => {
+                    document.getElementById("productName").value = obj.name;
+                    document.getElementById("productQuantity").value = obj.quantity;
+                    document.getElementById("productprice").value = obj.price;
+                    document.getElementById("productcategory").value = obj.category_id;
+                });
+                document.getElementById("add-product-btn").innerHTML = "Update Product";
+                document.getElementById("add-product-head").innerHTML = "Edit Product";
+                document.getElementById('cancel-process-btn').hidden = false;
+            }).catch(err => {
+                throw err;
+            })
+        }
+
+        function deleteProduct(id) {
+            fetch(`/get-data/product?id=${id}`, {
+                method: 'DELETE'
+            }).then(res => res.json()).then(data => {
+                console.log("data", data)
+                loadProducts();
+            }).catch(err => {
+                throw err;
+            });
+        }
+
+        function resetProductForm() {
+            document.getElementById("productName").value = "";
+            document.getElementById("productQuantity").value = "";
+            document.getElementById("productprice").value = "";
+            document.getElementById("productcategory").value = "";
+            document.getElementById("add-product-btn").innerHTML = "Add Product";
+            document.getElementById("cancel-process-btn").hidden = true;
+        }
+
+        function logout() {
+            fetch('/post-data/logout', {
+                method: 'POST',
+            }).then(() => {
+                window.location.href = '/';
+            });
+        }
+
+        function applyFilters() {
+            const searchvalue = document.getElementById("searchText").value.trim();
+            const category_id = document.getElementById("searchCategory").value;
+
+            const queryparam = new URLSearchParams();
+            if (searchvalue) queryparam.set('name', searchvalue);
+            if (category_id) queryparam.set('category_id', category_id);
+
+            const apiUrl = `/get-data/products?${queryparam.toString()}`;
+            loadProducts(apiUrl);
+        }
+
+        function resetFilters() {
+            loadProducts();
+            const searchvalue = document.getElementById("searchText").value = "";
+            const category_id = document.getElementById("searchCategory").value = "";
+        }
+
+        function goToPage(url = "/get-data/products", page) {
+            loadProducts(url = "/get-data/products", page);
+        }
+
+        function nextPage(entry) {
+
+            if (currentPage == totalPages) {
+                return;
+            } else {
+                const sum = currentPage + entry;
+                goToPage(url = "/get-data/products", sum);
+
+            }
+        }
+
+        function prevPage(entry) {
+            if (currentPage == 1) {
+                return;
+            } else {
+                const sum = currentPage - entry;
+                goToPage(url = "/get-data/products", sum);
+            }
+        }
+
+        function highlightActivePage(clickedPage) {
+            const allBtns = document.querySelectorAll('#pageNumbers .page-btn');
+
+            allBtns.forEach(btn => {
+                btn.style.backgroundColor = "#ffffff";
+                btn.style.color = "black";
+            });
+
+            clickedPage.style.backgroundColor = "#0077b6";
+            clickedPage.style.color = "white";
+        }
+
+    </script>
+</body>
+
+</html>
